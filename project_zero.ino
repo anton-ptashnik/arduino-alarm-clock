@@ -5,7 +5,6 @@
 
 #define ALARM_PIN 7
 #define SD_POWER_PIN 2
-// #define SD_FAT_TYPE 1
 #define SD_CS_PIN 4
 #define SD_CONFIG SdSpiConfig(SD_CS_PIN, DEDICATED_SPI, SD_SCK_MHZ(4))
 
@@ -59,10 +58,8 @@ void setup() {
   digitalWrite(SD_POWER_PIN, HIGH);
   bool timeFileExists;
   {
-    SdFat32 sdCard;
-    if (!sdCard.begin(SD_CONFIG)) {
+    if (!SD.begin(SD_CS_PIN)) {
       Serial.println("SdCard fail");
-      sdCard.initErrorHalt(&Serial);
       return;
     }
 
@@ -74,10 +71,10 @@ void setup() {
       sprintf(buf, "Time preset: %d:%d dof:%d %d.%d.%d", dt.hour, dt.min, dt.dayOfWeek, dt.dayOfMonth, dt.month, dt.year);
       Serial.println(buf);
       Serial.println("Remove a time file");
-      sdCard.remove("time");
+      SD.remove("time");
     }
+    SD.end();
 
-    sdCard.end();
     digitalWrite(SD_POWER_PIN, LOW);
   }
 
