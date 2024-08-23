@@ -3,9 +3,14 @@
 #include <SdFat.h>
 #include <SdFatConfig.h>
 #include <string.h>
-
 #include <DFRobot_DS1307.h>
+
 #define BUF_SIZE 100
+#define MILLIS_PER_SEC 1000
+#define MINS_PER_DAY (24*60)
+#define DAYS_PER_WEEK 7
+#define SECONDS_PER_MIN 60
+#define DAILY_SCHEDULE_END_FLAG (-1)
 
 struct DateTime {
     int hour, min, dayOfWeek, dayOfMonth, month, year;
@@ -74,7 +79,7 @@ bool SdCardReader::readDateTime(const char* filename, DateTime* dt_ptr) {
     return true;
 }
 
-void _parseHrMin(char* buf, int* h, int* min) {
+void parseAlarmTime(char* buf, int* h, int* min) {
     char *quotPtr = strchr(buf, ':');
      *quotPtr = '\0';
     *h = atoi(buf);
@@ -85,32 +90,30 @@ void _parseHrMin(char* buf, int* h, int* min) {
  * Reads schedule from a file
  * Each line represents a schedule for one day, line position corresponds to a week day number 
  */
-bool SdCardReader::readSchedule(short* pDailySchedule[7]) {
+bool SdCardReader::readSchedule(short* pDailySchedule[DAYS_PER_WEEK]) {
     File32 file;
     if (!file.open("schedule", FILE_READ)) {
         Serial.println("Fail to read a schedule file");
         file.close();
         return false;
     }
-    int dowIndex, alarmIndex, hr, min;
+    int alarmsCount, hr, min;
     short scheduleBuf[40];
-    char *token, *startPtr;
-    while(file.available()) {
-        alarmIndex = 0;
+    for (int dowIndex=0; file.available() && dowIndex < DAYS_PER_WEEK; ++dowIndex) {
         int n = file.fgets(buf, BUF_SIZE);
         Serial.println(buf);
-
-        startPtr = buf;
-        while(token = strtok(startPtr, " ")) {
-            _parseHrMin(token, &hr, &min);
-            scheduleBuf[alarmIndex++] = hr*60+min;
-            startPtr=NULL;
+        
+        alarmsCount = 0;
+        if (strcmp(buf, "-") != 0) {
+          for(char* token = strtok(buf, " "); token; token = strtok(NULL, " ")) {
+              parseAlarmTime(token, &hr, &min);
+              scheduleBuf[alarmsCount++] = hr*60+min;
+          }
         }
-        short* mem = (short*) malloc(sizeof(short)*(alarmIndex+1));
-        mem[alarmIndex] = -1;
-        memcpy(mem, scheduleBuf, alarmIndex*sizeof(short));
+        short* mem = (short*) malloc(sizeof(short)*(alarmsCount+1));
+        mem[alarmsCount] = DAILY_SCHEDULE_END_FLAG; // mark last daily alarm
+        memcpy(mem, scheduleBuf, alarmsCount*sizeof(short));
         pDailySchedule[dowIndex] = mem;
-        ++dowIndex;
     }
     file.close();
 }
