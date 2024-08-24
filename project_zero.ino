@@ -5,11 +5,8 @@
 #define ALARM_PIN 7
 #define SD_POWER_PIN 2
 #define SD_CS_PIN 4
-#define SD_CONFIG SdSpiConfig(SD_CS_PIN, DEDICATED_SPI, SD_SCK_MHZ(4))
 
-#define ALARM_DURATION_MILLIS 1500
-
-unsigned short DAY_OF_WEEK, MINUTE;
+unsigned short DAY_OF_WEEK, MINUTE, ALARM_DURATION_MILLIS;
 short *DAILY_SCHELUDE[DAYS_PER_WEEK], *pNextBeep;
 
 Timer<2> timer;
@@ -48,9 +45,7 @@ void setup() {
     yield();
   }
 
-  DateTime dt;
-
-  Serial.println("Restarting SdCard module");
+  Serial.println("Reading schedule");
   pinMode(SD_POWER_PIN, OUTPUT);
   digitalWrite(SD_POWER_PIN, LOW);
   delay(2000);
@@ -59,15 +54,17 @@ void setup() {
     Serial.println("SdCard fail");
     return;
   }
-  Serial.println("Reading schedule");
+  DateTime dt;
   SdCardReader::readSchedule("schedule", DAILY_SCHELUDE);
   bool timeFileExists = SdCardReader::readDateTime("time", &dt);
   if (timeFileExists) {
-    sprintf(buf, "Time preset: %d:%d dof:%d %d.%d.%d", dt.hour, dt.min, dt.dayOfWeek, dt.dayOfMonth, dt.month, dt.year);
-    Serial.println(buf);
-    Serial.println("Remove a time file");
     SD.remove("time");
   }
+  if (!SdCardReader::readAlarmDurationMillis(&ALARM_DURATION_MILLIS)) {
+    ALARM_DURATION_MILLIS = DEFAULT_ALARM_DURATION_MILLIS;
+  }
+  sprintf(buf, "Alarm duration: %hu millis", ALARM_DURATION_MILLIS);
+  Serial.println(buf);
   SD.end();
   digitalWrite(SD_POWER_PIN, LOW);
 
@@ -78,7 +75,8 @@ void setup() {
     delay(3000);
   }
   if (timeFileExists) {
-    Serial.println("Setup RTC");
+    sprintf(buf, "Setup RTC: %d:%d weekday:%d %d.%d.%d", dt.hour, dt.min, dt.dayOfWeek, dt.dayOfMonth, dt.month, dt.year);
+    Serial.println(buf);
     rtc.stop();
     Rtc::setTime(&rtc, &dt);
     rtc.start();
@@ -100,8 +98,9 @@ void setup() {
   DAY_OF_WEEK = dt.dayOfWeek;
 
   pNextBeep = DAILY_SCHELUDE[DAY_OF_WEEK];
-  while (*pNextBeep < MINUTE && *pNextBeep != DAILY_SCHEDULE_END_FLAG)
+  while (*pNextBeep < MINUTE && *pNextBeep != DAILY_SCHEDULE_END_FLAG) {
     ++pNextBeep;
+  }
 
   pinMode(ALARM_PIN, OUTPUT);
   checkSchedule();

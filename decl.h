@@ -10,9 +10,11 @@
 #define DAYS_PER_WEEK 7
 #define SECONDS_PER_MIN 60
 #define DAILY_SCHEDULE_END_FLAG (-1)
+#define DEFAULT_ALARM_DURATION_MILLIS 2500
 
 struct DateTime {
-  int hour, min, dayOfWeek, dayOfMonth, month, year;
+  unsigned char hour, min, dayOfWeek, dayOfMonth, month;
+  unsigned short year;
 };
 
 char buf[BUF_SIZE];
@@ -20,6 +22,7 @@ char buf[BUF_SIZE];
 namespace SdCardReader {
 bool readDateTime(const char* filename, DateTime*);
 bool readSchedule(const char* filename, short* weekly[7]);
+bool readAlarmDurationMillis(unsigned short* millis);
 }
 
 namespace Rtc {
@@ -37,7 +40,7 @@ bool SdCardReader::readDateTime(const char* filename, DateTime* dt_ptr) {
     file.close();
     return false;
   }
-  int n = file.read(buf, BUF_SIZE);
+  file.read(buf, BUF_SIZE);
   Serial.println(buf);
   file.close();
 
@@ -61,7 +64,7 @@ bool SdCardReader::readDateTime(const char* filename, DateTime* dt_ptr) {
   return true;
 }
 
-void parseAlarmTime(char* buf, int* h, int* min) {
+void parseAlarmTime(char* buf, unsigned short* h, unsigned short* min) {
   char* quotPtr = strchr(buf, ':');
   *quotPtr = '\0';
   *h = atoi(buf);
@@ -79,17 +82,18 @@ bool SdCardReader::readSchedule(const char* filename, short* pDailySchedule[DAYS
     file.close();
     return false;
   }
-  int alarmsCount, hr, min;
-  short scheduleBuf[40];
-  for (int dowIndex = 0; file.available() && dowIndex < DAYS_PER_WEEK; ++dowIndex) {
-    int n = file.readBytesUntil('\n', buf, BUF_SIZE);
+  unsigned short alarmsCount, hr, min, scheduleBuf[40];
+  for (unsigned short dowIndex = 0; file.available() && dowIndex < DAYS_PER_WEEK; ++dowIndex) {
+    sprintf(buf, "Day %d: ", dowIndex+1);
+    Serial.print(buf);
+    file.readBytesUntil('\n', buf, BUF_SIZE);
     Serial.println(buf);
 
     alarmsCount = 0;
     if (strcmp(buf, "-") != 0) {
       for (char* token = strtok(buf, " "); token; token = strtok(NULL, " ")) {
         parseAlarmTime(token, &hr, &min);
-        scheduleBuf[alarmsCount++] = hr * 60 + min;
+        scheduleBuf[alarmsCount++] = hr * (unsigned short)60 + min;
       }
     }
     short* mem = (short*)malloc(sizeof(short) * (alarmsCount + 1));
@@ -98,6 +102,19 @@ bool SdCardReader::readSchedule(const char* filename, short* pDailySchedule[DAYS
     pDailySchedule[dowIndex] = mem;
   }
   file.close();
+}
+
+bool SdCardReader::readAlarmDurationMillis(unsigned short* millis) {
+  File file = SD.open("duration");
+  if (!file || file.readBytesUntil("\n", buf, BUF_SIZE)==0) {
+    Serial.println("Fail to read alarm duration config");
+    file.close();
+    return false;
+  }
+
+  *millis = atoi(buf);
+  file.close();
+  return true;
 }
 
 void Rtc::readTime(DFRobot_DS1307* rtc, DateTime* dt) {
