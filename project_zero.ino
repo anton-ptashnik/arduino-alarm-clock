@@ -1,5 +1,4 @@
 #include <arduino-timer.h>
-#include <time.h>
 
 #include "decl.h"
 
@@ -56,54 +55,45 @@ void setup() {
   digitalWrite(SD_POWER_PIN, LOW);
   delay(2000);
   digitalWrite(SD_POWER_PIN, HIGH);
-  bool timeFileExists;
-  {
-    if (!SD.begin(SD_CS_PIN)) {
-      Serial.println("SdCard fail");
-      return;
-    }
-
-    Serial.println("Reading schedule");
-    SdCardReader::readSchedule(DAILY_SCHELUDE);
-    timeFileExists = SdCardReader::readDateTime("time", &dt);
-
-    if (timeFileExists) {
-      sprintf(buf, "Time preset: %d:%d dof:%d %d.%d.%d", dt.hour, dt.min, dt.dayOfWeek, dt.dayOfMonth, dt.month, dt.year);
-      Serial.println(buf);
-      Serial.println("Remove a time file");
-      SD.remove("time");
-    }
-    SD.end();
-
-    digitalWrite(SD_POWER_PIN, LOW);
+  if (!SD.begin(SD_CS_PIN)) {
+    Serial.println("SdCard fail");
+    return;
   }
-
-  {
-    Serial.println("RTC init");
-    DFRobot_DS1307 rtc;
-    while (!(rtc.begin())) {
-      Serial.println("RTC failed");
-      delay(3000);
-    }
-
-    if (timeFileExists) {
-      Serial.println("Setup RTC");
-      rtc.stop();
-      Rtc::setTime(&rtc, dt);
-      rtc.start();
-    }
-
-    Serial.println("Reading RTC");
-    dt = Rtc::readTime(&rtc);
-    sprintf(buf, "RTC=%d:%d DOW=%d date=%d.%d.%d",
-            dt.hour,
-            dt.min,
-            dt.dayOfWeek,
-            dt.dayOfMonth,
-            dt.month,
-            dt.year);
+  Serial.println("Reading schedule");
+  SdCardReader::readSchedule("schedule", DAILY_SCHELUDE);
+  bool timeFileExists = SdCardReader::readDateTime("time", &dt);
+  if (timeFileExists) {
+    sprintf(buf, "Time preset: %d:%d dof:%d %d.%d.%d", dt.hour, dt.min, dt.dayOfWeek, dt.dayOfMonth, dt.month, dt.year);
     Serial.println(buf);
+    Serial.println("Remove a time file");
+    SD.remove("time");
   }
+  SD.end();
+  digitalWrite(SD_POWER_PIN, LOW);
+
+  Serial.println("RTC init");
+  DFRobot_DS1307 rtc;
+  while (!(rtc.begin())) {
+    Serial.println("RTC failed");
+    delay(3000);
+  }
+  if (timeFileExists) {
+    Serial.println("Setup RTC");
+    rtc.stop();
+    Rtc::setTime(&rtc, &dt);
+    rtc.start();
+  }
+
+  Serial.println("Reading RTC");
+  Rtc::readTime(&rtc, &dt);
+  sprintf(buf, "RTC=%d:%d DOW=%d date=%d.%d.%d",
+          dt.hour,
+          dt.min,
+          dt.dayOfWeek,
+          dt.dayOfMonth,
+          dt.month,
+          dt.year);
+  Serial.println(buf);
 
   Serial.println("Init internal clock");
   MINUTE = dt.hour * 60 + dt.min;

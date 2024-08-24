@@ -1,7 +1,7 @@
 #pragma once
 
-#include <SD.h>
 #include <string.h>
+#include <SD.h>
 #include <DFRobot_DS1307.h>
 
 #define BUF_SIZE 100
@@ -18,13 +18,13 @@ struct DateTime {
 char buf[BUF_SIZE];
 
 namespace SdCardReader {
-bool readDateTime(const char*, DateTime*);
-bool readSchedule(short* weekly[7]);
+bool readDateTime(const char* filename, DateTime*);
+bool readSchedule(const char* filename, short* weekly[7]);
 }
 
 namespace Rtc {
-DateTime readTime(DFRobot_DS1307*);
-void setTime(DFRobot_DS1307*, DateTime);
+void readTime(DFRobot_DS1307*, DateTime*);
+void setTime(DFRobot_DS1307*, const DateTime*);
 }
 
 /*
@@ -72,8 +72,8 @@ void parseAlarmTime(char* buf, int* h, int* min) {
  * Reads schedule from a file
  * Each line represents a schedule for one day, line position corresponds to a week day number 
  */
-bool SdCardReader::readSchedule(short* pDailySchedule[DAYS_PER_WEEK]) {
-  File file = SD.open("schedule");
+bool SdCardReader::readSchedule(const char* filename, short* pDailySchedule[DAYS_PER_WEEK]) {
+  File file = SD.open(filename);
   if (!file) {
     Serial.println("Fail to read a schedule file");
     file.close();
@@ -100,7 +100,7 @@ bool SdCardReader::readSchedule(short* pDailySchedule[DAYS_PER_WEEK]) {
   file.close();
 }
 
-DateTime Rtc::readTime(DFRobot_DS1307* rtc) {
+void Rtc::readTime(DFRobot_DS1307* rtc, DateTime* dt) {
   uint16_t getTimeBuff[7];
   rtc->getTime(getTimeBuff);
 
@@ -115,25 +115,23 @@ DateTime Rtc::readTime(DFRobot_DS1307* rtc) {
    *    getTimeBuff[5] for eMTH type, range: 01-12
    *    getTimeBuff[6] for eYR type, range: 2000-2099
    */
-  DateTime dt;
-  dt.dayOfWeek = getTimeBuff[DFRobot_DS1307::eDOW] - 1;
-  dt.hour = getTimeBuff[DFRobot_DS1307::eHR];
-  dt.min = getTimeBuff[DFRobot_DS1307::eMIN];
-  dt.dayOfMonth = getTimeBuff[DFRobot_DS1307::eDATE];
-  dt.month = getTimeBuff[DFRobot_DS1307::eMTH];
-  dt.year = getTimeBuff[DFRobot_DS1307::eYR];
-  return dt;
+  dt->dayOfWeek = getTimeBuff[DFRobot_DS1307::eDOW] - 1;
+  dt->hour = getTimeBuff[DFRobot_DS1307::eHR];
+  dt->min = getTimeBuff[DFRobot_DS1307::eMIN];
+  dt->dayOfMonth = getTimeBuff[DFRobot_DS1307::eDATE];
+  dt->month = getTimeBuff[DFRobot_DS1307::eMTH];
+  dt->year = getTimeBuff[DFRobot_DS1307::eYR];
 }
 
-void Rtc::setTime(DFRobot_DS1307* rtc, DateTime dt) {
+void Rtc::setTime(DFRobot_DS1307* rtc, const DateTime* dt) {
   uint16_t setTimeBuff[7];
 
   setTimeBuff[DFRobot_DS1307::eSEC] = 0;
-  setTimeBuff[DFRobot_DS1307::eHR] = dt.hour;
-  setTimeBuff[DFRobot_DS1307::eMIN] = dt.min;
-  setTimeBuff[DFRobot_DS1307::eDOW] = dt.dayOfWeek + 1;
-  setTimeBuff[DFRobot_DS1307::eDATE] = dt.dayOfMonth;
-  setTimeBuff[DFRobot_DS1307::eMTH] = dt.month;
-  setTimeBuff[DFRobot_DS1307::eYR] = dt.year;
+  setTimeBuff[DFRobot_DS1307::eHR] = dt->hour;
+  setTimeBuff[DFRobot_DS1307::eMIN] = dt->min;
+  setTimeBuff[DFRobot_DS1307::eDOW] = dt->dayOfWeek + 1;
+  setTimeBuff[DFRobot_DS1307::eDATE] = dt->dayOfMonth;
+  setTimeBuff[DFRobot_DS1307::eMTH] = dt->month;
+  setTimeBuff[DFRobot_DS1307::eYR] = dt->year;
   rtc->setTime(setTimeBuff);
 }
