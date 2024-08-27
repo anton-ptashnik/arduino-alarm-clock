@@ -13,12 +13,26 @@
 #define MAX_ALARMS_PER_DAY 12
 #define DEFAULT_ALARM_DURATION_MILLIS 2500
 
+#define SERIAL_LOGGING
+
+#ifdef SERIAL_LOGGING
+#define LOG_INIT(...) \
+  Serial.begin(9600); \
+  while (!Serial) yield()
+#define LOG(...) \
+  sprintf(buf, __VA_ARGS__); \
+  Serial.println(buf)
+#else
+#define LOG_INIT(...)
+#define LOG(...)
+#endif
+
+char buf[BUF_SIZE];
+
 struct DateTime {
   unsigned char hour, min, dayOfWeek, dayOfMonth, month;
   unsigned short year;
 };
-
-char buf[BUF_SIZE];
 
 namespace SdCardReader {
 bool readDateTime(const char* filename, DateTime*);
@@ -78,17 +92,15 @@ void parseAlarmTime(const char* buf, unsigned char* h, unsigned char* min) {
 bool SdCardReader::readSchedule(const char* filename, short* pDailySchedule[DAYS_PER_WEEK]) {
   File file = SD.open(filename);
   if (!file) {
-    Serial.println("No sched file");
+    LOG("No sched file");
     file.close();
     return false;
   }
   unsigned char alarmsCount, hr, min;
   short scheduleBuf[MAX_ALARMS_PER_DAY];
   for (unsigned char dowIndex = 0; file.available() && dowIndex < DAYS_PER_WEEK; ++dowIndex) {
-    sprintf(buf, "Day %d: ", dowIndex+1);
-    Serial.print(buf);
     file.readBytesUntil('\n', buf, BUF_SIZE);
-    Serial.println(buf);
+    LOG(buf);
 
     alarmsCount = 0;
     if (strcmp(buf, "-") != 0) {
@@ -107,7 +119,7 @@ bool SdCardReader::readSchedule(const char* filename, short* pDailySchedule[DAYS
 
 bool SdCardReader::readAlarmDurationMillis(unsigned short* millis) {
   File file = SD.open("duration");
-  if (!file || file.readBytesUntil("\n", buf, BUF_SIZE)==0) {
+  if (!file || file.readBytesUntil("\n", buf, BUF_SIZE) == 0) {
     file.close();
     return false;
   }

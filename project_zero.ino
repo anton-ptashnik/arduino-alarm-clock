@@ -16,15 +16,14 @@ bool onNextMinute(void *) {
   MINUTE = (MINUTE + 1) % MINS_PER_DAY;
   if (MINUTE == 0) pNextBeep = DAILY_SCHELUDE[DAY_OF_WEEK];
 
-  sprintf(buf, "Tick. Time=%d:%d day=%d", MINUTE / 60, MINUTE % 60, DAY_OF_WEEK+1);
-  Serial.println(buf);
+  LOG("Tick. Time=%d:%d day=%d", MINUTE / 60, MINUTE % 60, DAY_OF_WEEK+1);
   checkSchedule();
 
   return true;
 }
 
 void beep() {
-  Serial.println("beep");
+  LOG("beep");
   digitalWrite(ALARM_PIN, HIGH);
   timer.in(ALARM_DURATION_MILLIS, [](void *) -> bool {
     digitalWrite(ALARM_PIN, LOW);
@@ -40,18 +39,15 @@ void checkSchedule() {
 }
 
 void setup() {
-  Serial.begin(9600);
-  while (!Serial) {
-    yield();
-  }
+  LOG_INIT();
 
-  Serial.println("Read sched");
+  LOG("Read sched");
   pinMode(SD_POWER_PIN, OUTPUT);
   digitalWrite(SD_POWER_PIN, LOW);
   delay(2000);
   digitalWrite(SD_POWER_PIN, HIGH);
   if (!SD.begin(SD_CS_PIN)) {
-    Serial.println("SdCard fail");
+    LOG("SdCard fail");
     return;
   }
   DateTime dt;
@@ -63,33 +59,30 @@ void setup() {
   if (!SdCardReader::readAlarmDurationMillis(&ALARM_DURATION_MILLIS)) {
     ALARM_DURATION_MILLIS = DEFAULT_ALARM_DURATION_MILLIS;
   }
-  sprintf(buf, "Alarm duration=%hu", ALARM_DURATION_MILLIS);
-  Serial.println(buf);
+  LOG("Alarm duration=%hu", ALARM_DURATION_MILLIS);
   SD.end();
   digitalWrite(SD_POWER_PIN, LOW);
 
   DFRobot_DS1307 rtc;
   while (!(rtc.begin())) {
-    Serial.println("RTC failed");
+    LOG("RTC failed");
     delay(3000);
   }
   if (timeFileExists) {
-    sprintf(buf, "Setup RTC=%d:%d day=%d %d.%d.%d", dt.hour, dt.min, dt.dayOfWeek, dt.dayOfMonth, dt.month, dt.year);
-    Serial.println(buf);
+    LOG("Setup RTC=%d:%d day=%d %d.%d.%d", dt.hour, dt.min, dt.dayOfWeek, dt.dayOfMonth, dt.month, dt.year);
     rtc.stop();
     Rtc::setTime(&rtc, &dt);
     rtc.start();
   }
 
   Rtc::readTime(&rtc, &dt);
-  sprintf(buf, "Read RTC=%d:%d day=%d %d.%d.%d",
+  LOG("Read RTC=%d:%d day=%d %d.%d.%d",
           dt.hour,
           dt.min,
           dt.dayOfWeek,
           dt.dayOfMonth,
           dt.month,
           dt.year);
-  Serial.println(buf);
 
   MINUTE = dt.hour * (unsigned short)60 + dt.min;
   DAY_OF_WEEK = dt.dayOfWeek;
@@ -102,7 +95,7 @@ void setup() {
   pinMode(ALARM_PIN, OUTPUT);
   checkSchedule();
 
-  Serial.println("Timer setup");
+  LOG("Timer setup");
   timer.every(MILLIS_PER_SEC * 60u, onNextMinute);
 }
 
