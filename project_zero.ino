@@ -2,9 +2,10 @@
 
 #include "decl.h"
 
-#define ALARM_PIN 7
-#define SD_POWER_PIN 2
-#define SD_CS_PIN 4
+#define SD_POWER_PIN 8
+#define SD_CS_PIN 9
+#define ALARM_PIN 2
+#define RTC_POWER_PIN 7
 
 unsigned short DAY_OF_WEEK, MINUTE, ALARM_DURATION_MILLIS;
 short *DAILY_SCHELUDE[DAYS_PER_WEEK], *pNextBeep;
@@ -63,6 +64,8 @@ void setup() {
   SD.end();
   digitalWrite(SD_POWER_PIN, LOW);
 
+  pinMode(RTC_POWER_PIN, OUTPUT);
+  digitalWrite(RTC_POWER_PIN, HIGH);
   DFRobot_DS1307 rtc;
   while (!(rtc.begin())) {
     LOG("RTC failed");
