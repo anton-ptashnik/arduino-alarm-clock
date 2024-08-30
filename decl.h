@@ -3,6 +3,7 @@
 #include <string.h>
 #include <SD.h>
 #include <DFRobot_DS1307.h>
+#include "logging.h"
 
 #define BUF_SIZE 100
 #define MILLIS_PER_SEC 1000
@@ -12,20 +13,6 @@
 #define DAILY_SCHEDULE_END_FLAG (-1)
 #define MAX_ALARMS_PER_DAY 12
 #define DEFAULT_ALARM_DURATION_MILLIS 2500
-
-#define SERIAL_LOGGING
-
-#ifdef SERIAL_LOGGING
-#define LOG_INIT(...) \
-  Serial.begin(9600); \
-  while (!Serial) yield()
-#define LOG(...) \
-  sprintf(buf, __VA_ARGS__); \
-  Serial.println(buf)
-#else
-#define LOG_INIT(...)
-#define LOG(...)
-#endif
 
 char buf[BUF_SIZE];
 

@@ -1,5 +1,7 @@
 #include <arduino-timer.h>
 
+#define SERIAL_LOGGING
+#include "logging.h"
 #include "decl.h"
 
 #define SD_POWER_PIN 8
