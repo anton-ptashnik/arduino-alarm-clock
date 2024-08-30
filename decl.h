@@ -30,7 +30,7 @@
 char buf[BUF_SIZE];
 
 struct DateTime {
-  unsigned char hour, min, sec, dayOfWeek, dayOfMonth, month;
+  byte hour, min, sec, dayOfWeek, dayOfMonth, month;
   unsigned short year;
 };
 
@@ -78,7 +78,7 @@ bool SdCardReader::readDateTime(const char* filename, DateTime* dt_ptr) {
   return true;
 }
 
-void parseAlarmTime(const char* buf, unsigned char* h, unsigned char* min) {
+void parseAlarmTime(const char* buf, byte* h, byte* min) {
   char* quotPtr = strchr(buf, ':');
   *quotPtr = '\0';
   *h = atoi(buf);
@@ -96,9 +96,9 @@ bool SdCardReader::readSchedule(const char* filename, short* pDailySchedule[DAYS
     file.close();
     return false;
   }
-  unsigned char alarmsCount, hr, min;
+  byte alarmsCount, hr, min;
   short scheduleBuf[MAX_ALARMS_PER_DAY];
-  for (unsigned char dowIndex = 0; file.available() && dowIndex < DAYS_PER_WEEK; ++dowIndex) {
+  for (byte dowIndex = 0; file.available() && dowIndex < DAYS_PER_WEEK; ++dowIndex) {
     file.readBytesUntil('\n', buf, BUF_SIZE);
     LOG(buf);
 
