@@ -30,7 +30,7 @@
 char buf[BUF_SIZE];
 
 struct DateTime {
-  unsigned char hour, min, dayOfWeek, dayOfMonth, month;
+  unsigned char hour, min, sec, dayOfWeek, dayOfMonth, month;
   unsigned short year;
 };
 
@@ -144,9 +144,10 @@ void Rtc::readTime(DFRobot_DS1307* rtc, DateTime* dt) {
    *    getTimeBuff[5] for eMTH type, range: 01-12
    *    getTimeBuff[6] for eYR type, range: 2000-2099
    */
-  dt->dayOfWeek = getTimeBuff[DFRobot_DS1307::eDOW] - 1;
+  dt->dayOfWeek = getTimeBuff[DFRobot_DS1307::eDOW];
   dt->hour = getTimeBuff[DFRobot_DS1307::eHR];
   dt->min = getTimeBuff[DFRobot_DS1307::eMIN];
+  dt->sec = getTimeBuff[DFRobot_DS1307::eSEC];
   dt->dayOfMonth = getTimeBuff[DFRobot_DS1307::eDATE];
   dt->month = getTimeBuff[DFRobot_DS1307::eMTH];
   dt->year = getTimeBuff[DFRobot_DS1307::eYR];
@@ -158,7 +159,7 @@ void Rtc::setTime(DFRobot_DS1307* rtc, const DateTime* dt) {
   setTimeBuff[DFRobot_DS1307::eSEC] = 0;
   setTimeBuff[DFRobot_DS1307::eHR] = dt->hour;
   setTimeBuff[DFRobot_DS1307::eMIN] = dt->min;
-  setTimeBuff[DFRobot_DS1307::eDOW] = dt->dayOfWeek + 1;
+  setTimeBuff[DFRobot_DS1307::eDOW] = dt->dayOfWeek;
   setTimeBuff[DFRobot_DS1307::eDATE] = dt->dayOfMonth;
   setTimeBuff[DFRobot_DS1307::eMTH] = dt->month;
   setTimeBuff[DFRobot_DS1307::eYR] = dt->year;

@@ -79,16 +79,17 @@ void setup() {
   }
 
   Rtc::readTime(&rtc, &dt);
-  LOG("Read RTC=%d:%d day=%d %d.%d.%d",
+  LOG("Read RTC=%d:%d:%d day=%d %d.%d.%d",
           dt.hour,
           dt.min,
+          dt.sec,
           dt.dayOfWeek,
           dt.dayOfMonth,
           dt.month,
           dt.year);
 
   MINUTE = dt.hour * (unsigned short)60 + dt.min;
-  DAY_OF_WEEK = dt.dayOfWeek;
+  DAY_OF_WEEK = dt.dayOfWeek - 1;
 
   pNextBeep = DAILY_SCHELUDE[DAY_OF_WEEK];
   while (*pNextBeep < MINUTE && *pNextBeep != DAILY_SCHEDULE_END_FLAG) {
@@ -96,7 +97,11 @@ void setup() {
   }
 
   pinMode(ALARM_PIN, OUTPUT);
-  checkSchedule();
+
+  // wait until for the next min to schedule a timer on an edge of a minute 
+  LOG("Wait for a next min");
+  delay(60000 - (dt.sec*1000u));
+  onNextMinute(NULL);
 
   LOG("Timer setup");
   timer.every(MILLIS_PER_SEC * 60u, onNextMinute);
