@@ -89,3 +89,8 @@ TEST_CASE("non-ascending schedule line is sorted, so no alarm is skipped") {
   Sim sim("12:00 10:00 14:00\n", 0, 0);
   CHECK(sim.run(MINS_PER_DAY - 1) == std::vector<int>{600, 720, 840});
 }
+
+TEST_CASE("repeated time in a schedule line does not block later alarms") {
+  Sim sim("10:00 10:00 12:00\n", 0, 0);
+  CHECK(sim.run(MINS_PER_DAY - 1) == std::vector<int>{600, 720});
+}

@@ -168,3 +168,11 @@ TEST_CASE("schedule: non-ascending line is sorted") {
   Week w("12:00 10:00 11:00\n");
   CHECK(day(w.days[0]) == std::vector<int>{600, 660, 720});
 }
+
+TEST_CASE("schedule: repeated times are kept once and do not use up the limit") {
+  Week w("10:00 10:00 12:00 9:00 09:00\n"
+         "00:00 01:00 02:00 03:00 04:00 05:00 06:00 07:00 08:00 09:00 10:00 23:59 23:59\n");
+  CHECK(w.ok);
+  CHECK(day(w.days[0]) == std::vector<int>{540, 600, 720});
+  CHECK(day(w.days[1]).size() == 12);
+}

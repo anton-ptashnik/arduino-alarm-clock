@@ -42,6 +42,12 @@ inline bool readNumber(const char*& p, unsigned long* out) {
   return true;
 }
 
+inline bool contains(const short* arr, byte n, short v) {
+  for (byte i = 0; i < n; ++i)
+    if (arr[i] == v) return true;
+  return false;
+}
+
 inline bool expect(const char*& p, char c) {
   if (*p != c) return false;
   ++p;
@@ -95,7 +101,8 @@ inline bool parseAlarmTime(const char* text, short* minutes) {
 /*
 Parses one schedule line (alarm times separated by spaces, or "-") into a newly malloc'ed
 array terminated by DAILY_SCHEDULE_END_FLAG. *out is always set (an empty day on failure).
-Returns false if the line had invalid tokens or more than MAX_ALARMS_PER_DAY alarms; valid
+Repeated times are kept once (they do not count toward the limit), so the result is strictly
+ascending. Returns false if the line had invalid tokens or more than MAX_ALARMS_PER_DAY alarms; valid
 alarms found before the problem are kept (invalid tokens are skipped, extra alarms dropped).
 Returns false and sets *out to NULL only if memory allocation fails.
 */
@@ -119,6 +126,8 @@ inline bool parseDailySchedule(const char* line, short** out) {
       short minutes;
       if (tooLong || !parseAlarmTime(token, &minutes)) {
         ok = false;
+      } else if (contains(times, count, minutes)) {
+        // repeated time: ringing once is enough, and alarmTick needs strictly ascending entries
       } else if (count >= MAX_ALARMS_PER_DAY) {
         ok = false;
       } else {
