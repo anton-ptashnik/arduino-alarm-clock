@@ -3,6 +3,7 @@
 #include <vector>
 #include "Arduino.h"
 #include "parsing.h"
+#include "schedule_text.h"
 
 static const char* README_SCHEDULE =
     "10:00 12:00 13:30\n"
@@ -13,18 +14,20 @@ static const char* README_SCHEDULE =
     "-\n"
     "-\n";
 
-static std::vector<int> day(short* d) {
+static std::vector<int> day(const short* d) {
   std::vector<int> v;
   for (; *d != DAILY_SCHEDULE_END_FLAG; ++d) v.push_back(*d);
   return v;
 }
 
 struct Week {
-  short* days[7] = {};
+  DaySchedule days[7];
   byte count = 0;
   bool ok = false;
-  explicit Week(const std::string& text) { ok = parseSchedule(text.c_str(), days, &count); }
-  ~Week() { freeSchedule(days); }
+  explicit Week(const std::string& text) {
+    memset(days, 0x11, sizeof(days));  // junk, no end flags: the parser must fill every day
+    ok = parseSchedule(text.c_str(), days, &count);
+  }
 };
 
 TEST_CASE("schedule: README example") {
@@ -53,24 +56,25 @@ TEST_CASE("schedule: more than 12 alarms are capped and reported") {
   CHECK(day(w.days[0]).size() == 12);
 }
 
+TEST_CASE("schedule: over the limit, the first 12 in the line are kept, not the earliest 12") {
+  // 13 times, the earliest (00:00) is written last: it is the one dropped
+  Week w("12:00 01:00 02:00 03:00 04:00 05:00 06:00 07:00 08:00 09:00 10:00 11:00 00:00\n");
+  CHECK_FALSE(w.ok);
+  CHECK(day(w.days[0]) == std::vector<int>{60, 120, 180, 240, 300, 360, 420, 480, 540, 600, 660, 720});
+}
+
 TEST_CASE("schedule: fewer than 7 lines leaves empty days") {
   Week w("10:00\n11:00\n");
   CHECK(w.ok);
   CHECK(w.count == 2);
   CHECK(day(w.days[1]) == std::vector<int>{660});
-  for (int i = 2; i < 7; ++i) {
-    REQUIRE(w.days[i] != nullptr);
-    CHECK(day(w.days[i]).empty());
-  }
+  for (int i = 2; i < 7; ++i) CHECK(day(w.days[i]).empty());
 }
 
 TEST_CASE("schedule: empty text gives 7 empty days") {
   Week w("");
   CHECK(w.count == 0);
-  for (int i = 0; i < 7; ++i) {
-    REQUIRE(w.days[i] != nullptr);
-    CHECK(day(w.days[i]).empty());
-  }
+  for (int i = 0; i < 7; ++i) CHECK(day(w.days[i]).empty());
 }
 
 TEST_CASE("schedule: CRLF endings, trailing spaces and empty lines") {

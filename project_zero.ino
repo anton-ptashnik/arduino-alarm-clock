@@ -12,7 +12,7 @@
 #define RTC_POWER_PIN 7
 
 unsigned short ALARM_DURATION_MILLIS;
-short *DAILY_SCHELUDE[DAYS_PER_WEEK];
+DaySchedule DAILY_SCHELUDE[DAYS_PER_WEEK];
 AlarmState alarmState;
 
 Timer<2> timer;
@@ -40,7 +40,10 @@ void setup() {
     return;
   }
   DateTime dt;
-  SdCardReader::readSchedule("schedule", DAILY_SCHELUDE);
+  bool scheduleReadOk = SdCardReader::readSchedule("schedule", DAILY_SCHELUDE);
+  if (!scheduleReadOk) {
+    LOG("Schedule file has issues, ignoring");
+  }
   bool timeFileExists = SdCardReader::readDateTime("time", &dt);
   if (timeFileExists) {
     SD.remove("time");

@@ -2,7 +2,6 @@
 // Arduino-free parsing of the SD card files. Shared by the sketch and the host tests.
 
 #include <stdint.h>
-#include <stdlib.h>
 #include <string.h>
 
 typedef uint8_t byte;
@@ -99,16 +98,21 @@ inline bool parseAlarmTime(const char* text, short* minutes) {
 }
 
 /*
-Parses one schedule line (alarm times separated by spaces, or "-") into a newly malloc'ed
-array terminated by DAILY_SCHEDULE_END_FLAG. *out is always set (an empty day on failure).
+One day's alarms in minutes since midnight, ascending, terminated by DAILY_SCHEDULE_END_FLAG.
+Fixed size so the whole week lives in static memory: nothing to allocate, nothing to free.
+*/
+typedef short DaySchedule[MAX_ALARMS_PER_DAY + 1];
+
+/*
+Parses one schedule line (alarm times separated by spaces, or "-") into out. out is always
+filled (an empty day if nothing valid was found).
 Repeated times are kept once (they do not count toward the limit), so the result is strictly
 ascending. Returns false if the line had invalid tokens or more than MAX_ALARMS_PER_DAY alarms; valid
 alarms found before the problem are kept (invalid tokens are skipped, extra alarms dropped).
-Returns false and sets *out to NULL only if memory allocation fails.
 */
-inline bool parseDailySchedule(const char* line, short** out) {
+inline bool parseDailySchedule(const char* line, DaySchedule out) {
   using namespace parsing_detail;
-  short times[MAX_ALARMS_PER_DAY];
+  short* times = out;
   byte count = 0;
   bool ok = true;
   const char* p = skipSpaces(line);
@@ -143,57 +147,15 @@ inline bool parseDailySchedule(const char* line, short** out) {
     for (; j > 0 && times[j - 1] > v; --j) times[j] = times[j - 1];
     times[j] = v;
   }
-  short* mem = (short*)malloc(sizeof(short) * (count + 1));
-  if (!mem) {
-    *out = NULL;
-    return false;
-  }
-  memcpy(mem, times, count * sizeof(short));
-  mem[count] = DAILY_SCHEDULE_END_FLAG;
-  *out = mem;
+  times[count] = DAILY_SCHEDULE_END_FLAG;
   return ok;
 }
 
 /*
-Parses the whole schedule text, one line per day (Monday first). Always fills all 7 entries:
-missing lines become empty days. Returns false if any line was malformed or the text had
-an allocation failed; *count is the number of lines read (extra lines beyond 7 are ignored).
-Free with freeSchedule().
+Makes days [from, DAYS_PER_WEEK) empty: used when the schedule has fewer than 7 lines.
 */
-inline bool parseSchedule(const char* text, short* days[DAYS_PER_WEEK], byte* count) {
-  bool ok = true;
-  byte n = 0;
-  const char* p = text ? text : "";
-  while (n < DAYS_PER_WEEK && *p) {
-    const char* end = strchr(p, '\n');
-    size_t len = end ? (size_t)(end - p) : strlen(p);
-    char line[96];
-    if (len >= sizeof(line)) {
-      len = sizeof(line) - 1;
-      ok = false;
-    }
-    memcpy(line, p, len);
-    line[len] = '\0';
-    if (!parseDailySchedule(line, &days[n])) ok = false;
-    if (!days[n]) {
-      // allocation failure: stop, remaining days are filled below
-      break;
-    }
-    ++n;
-    p = end ? end + 1 : p + strlen(p);
-  }
-  if (count) *count = n;
-  for (byte i = n; i < DAYS_PER_WEEK; ++i) {
-    parseDailySchedule("-", &days[i]);
-  }
-  return ok;
-}
-
-inline void freeSchedule(short* days[DAYS_PER_WEEK]) {
-  for (byte i = 0; i < DAYS_PER_WEEK; ++i) {
-    free(days[i]);
-    days[i] = NULL;
-  }
+inline void fillEmptyDays(DaySchedule days[DAYS_PER_WEEK], byte from) {
+  for (byte i = from; i < DAYS_PER_WEEK; ++i) days[i][0] = DAILY_SCHEDULE_END_FLAG;
 }
 
 /*

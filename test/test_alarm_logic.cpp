@@ -3,19 +3,19 @@
 #include <vector>
 #include "Arduino.h"
 #include "alarm_logic.h"
+#include "schedule_text.h"
 
 static const char* README_SCHEDULE =
     "10:00 12:00 13:30\n10:30 12:00 13:50\n10:00 11:00 15:30\n10:00 10:40 12:50\n09:00 12:00\n-\n-\n";
 
 struct Sim {
-  short* days[7] = {};
+  DaySchedule days[7];
   AlarmState st;
   explicit Sim(const std::string& text, byte dow, unsigned minute) {
     byte n;
     parseSchedule(text.c_str(), days, &n);
     alarmInit(&st, days, dow, minute);
   }
-  ~Sim() { freeSchedule(days); }
   // Ticks `minutes` times; returns absolute ring times as dow*1440+minute (dow/minute after the tick).
   std::vector<int> run(int minutes) {
     std::vector<int> rings;
@@ -88,6 +88,16 @@ TEST_CASE("invalid start day of week is clamped, not out of bounds") {
 TEST_CASE("non-ascending schedule line is sorted, so no alarm is skipped") {
   Sim sim("12:00 10:00 14:00\n", 0, 0);
   CHECK(sim.run(MINS_PER_DAY - 1) == std::vector<int>{600, 720, 840});
+}
+
+TEST_CASE("day over the alarm limit rings its 12 kept alarms, then the next day as normal") {
+  Sim sim("00:00 01:00 02:00 03:00 04:00 05:00 06:00 07:00 08:00 09:00 10:00 11:00 12:00 13:00\n"
+          "07:30\n",
+          6, MINS_PER_DAY - 1);  // start Sunday 23:59 so Monday 00:00 is still ahead
+  std::vector<int> expected;
+  for (int h = 0; h < 12; ++h) expected.push_back(h * 60);  // 12:00 and 13:00 were dropped
+  expected.push_back(MINS_PER_DAY + 7 * 60 + 30);
+  CHECK(sim.run(2 * MINS_PER_DAY) == expected);
 }
 
 TEST_CASE("repeated time in a schedule line does not block later alarms") {

@@ -12,7 +12,7 @@ char buf[BUF_SIZE];
 
 namespace SdCardReader {
 bool readDateTime(const char* filename, DateTime*);
-bool readSchedule(const char* filename, short* weekly[7]);
+bool readSchedule(const char* filename, DaySchedule weekly[DAYS_PER_WEEK]);
 bool readAlarmDurationMillis(unsigned short* millis);
 }
 
@@ -44,7 +44,7 @@ bool SdCardReader::readDateTime(const char* filename, DateTime* dt_ptr) {
  * Each line represents a schedule for one day, line position corresponds to a week day number.
  * Missing lines become empty days, so all 7 entries are always set.
  */
-bool SdCardReader::readSchedule(const char* filename, short* pDailySchedule[DAYS_PER_WEEK]) {
+bool SdCardReader::readSchedule(const char* filename, DaySchedule pDailySchedule[DAYS_PER_WEEK]) {
   File file = SD.open(filename);
   byte dowIndex = 0;
   bool ok = true;
@@ -56,13 +56,11 @@ bool SdCardReader::readSchedule(const char* filename, short* pDailySchedule[DAYS
       size_t n = file.readBytesUntil('\n', buf, BUF_SIZE - 1);
       buf[n] = '\0';
       LOG(buf);
-      if (!parseDailySchedule(buf, &pDailySchedule[dowIndex])) ok = false;
+      if (!parseDailySchedule(buf, pDailySchedule[dowIndex])) ok = false;
     }
   }
   file.close();
-  for (; dowIndex < DAYS_PER_WEEK; ++dowIndex) {
-    parseDailySchedule("-", &pDailySchedule[dowIndex]);
-  }
+  fillEmptyDays(pDailySchedule, dowIndex);
   return ok;
 }
 

@@ -28,7 +28,12 @@ Put these in the root directory.
 
 ### `schedule`
 
-Seven lines, Monday to Sunday. Each line lists that day's alarm times in ascending order, separated by spaces (up to 12 per day). Use `-` for a day without alarms.
+Seven lines, Monday to Sunday. Each line lists that day's alarm times as `H:MM` or `HH:MM`, separated by spaces. Use `-` for a day without alarms.
+
+- Times can be in any order; they are sorted when loaded. A time listed twice rings once.
+- Up to 12 alarms per day. Beyond that, the extra times are ignored: the first 12 in the line are kept, not the earliest 12.
+- Invalid times are skipped; the rest of the line still loads.
+- Missing lines (fewer than 7) are days without alarms.
 
 ```
 10:00 12:00 13:30

@@ -5,16 +5,16 @@
 
 struct AlarmState {
   unsigned short dayOfWeek, minute;  // dayOfWeek 0 = Monday
-  short* next;                       // next alarm in the current day's list (or the end flag)
-  short* week[DAYS_PER_WEEK];
+  const short* next;                 // next alarm in the current day's list (or the end flag)
+  const DaySchedule* week;           // DAYS_PER_WEEK entries, owned by the caller
 };
 
 /*
 Initialises the state at the given (already elapsed) minute. Alarms at or before that
 minute are skipped: the first tick moves to the following minute.
 */
-inline void alarmInit(AlarmState* s, short* week[DAYS_PER_WEEK], byte dow, unsigned short minute) {
-  for (byte i = 0; i < DAYS_PER_WEEK; ++i) s->week[i] = week[i];
+inline void alarmInit(AlarmState* s, const DaySchedule week[DAYS_PER_WEEK], byte dow, unsigned short minute) {
+  s->week = week;
   s->dayOfWeek = dow % DAYS_PER_WEEK;
   s->minute = minute % MINS_PER_DAY;
   s->next = s->week[s->dayOfWeek];
