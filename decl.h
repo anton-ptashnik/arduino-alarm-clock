@@ -4,22 +4,11 @@
 #include <SD.h>
 #include <DFRobot_DS1307.h>
 #include "logging.h"
+#include "parsing.h"
 
 #define BUF_SIZE 100
-#define MILLIS_PER_SEC 1000
-#define MINS_PER_DAY (24 * 60)
-#define DAYS_PER_WEEK 7
-#define SECONDS_PER_MIN 60
-#define DAILY_SCHEDULE_END_FLAG (-1)
-#define MAX_ALARMS_PER_DAY 12
-#define DEFAULT_ALARM_DURATION_MILLIS 2500
 
 char buf[BUF_SIZE];
-
-struct DateTime {
-  byte hour, min, sec, dayOfWeek, dayOfMonth, month;
-  unsigned short year;
-};
 
 namespace SdCardReader {
 bool readDateTime(const char* filename, DateTime*);
@@ -35,6 +24,7 @@ void setTime(DFRobot_DS1307*, const DateTime*);
 /*
 Reads datetime from SdCard file "time"
 Format: hr:min DOW day.month.year
+Returns false if the file is missing or malformed.
 */
 bool SdCardReader::readDateTime(const char* filename, DateTime* dt_ptr) {
   File file = SD.open(filename);
@@ -42,78 +32,50 @@ bool SdCardReader::readDateTime(const char* filename, DateTime* dt_ptr) {
     file.close();
     return false;
   }
-  file.read(buf, BUF_SIZE);
+  int n = file.read(buf, BUF_SIZE - 1);
   file.close();
-
-  char* token = strtok(buf, ":");
-  dt_ptr->hour = atoi(token);
-
-  token = strtok(nullptr, " ");
-  dt_ptr->min = atoi(token);
-
-  token = strtok(nullptr, " ");
-  dt_ptr->dayOfWeek = atoi(token);
-
-  token = strtok(nullptr, ".");
-  dt_ptr->dayOfMonth = atoi(token);
-
-  token = strtok(nullptr, ".");
-  dt_ptr->month = atoi(token);
-
-  token = strtok(nullptr, ".");
-  dt_ptr->year = atoi(token);
-  return true;
-}
-
-void parseAlarmTime(const char* buf, byte* h, byte* min) {
-  char* quotPtr = strchr(buf, ':');
-  *quotPtr = '\0';
-  *h = atoi(buf);
-  *min = atoi(quotPtr + 1);
+  if (n <= 0) return false;
+  buf[n] = '\0';
+  return parseDateTime(buf, dt_ptr);
 }
 
 /**
  * Reads schedule from a file
- * Each line represents a schedule for one day, line position corresponds to a week day number 
+ * Each line represents a schedule for one day, line position corresponds to a week day number.
+ * Missing lines become empty days, so all 7 entries are always set.
  */
 bool SdCardReader::readSchedule(const char* filename, short* pDailySchedule[DAYS_PER_WEEK]) {
   File file = SD.open(filename);
+  byte dowIndex = 0;
+  bool ok = true;
   if (!file) {
     LOG("No sched file");
-    file.close();
-    return false;
-  }
-  byte alarmsCount, hr, min;
-  short scheduleBuf[MAX_ALARMS_PER_DAY];
-  for (byte dowIndex = 0; file.available() && dowIndex < DAYS_PER_WEEK; ++dowIndex) {
-    file.readBytesUntil('\n', buf, BUF_SIZE);
-    LOG(buf);
-
-    alarmsCount = 0;
-    if (strcmp(buf, "-") != 0) {
-      for (char* token = strtok(buf, " "); token; token = strtok(NULL, " ")) {
-        parseAlarmTime(token, &hr, &min);
-        scheduleBuf[alarmsCount++] = hr * (unsigned short)60 + min;
-      }
+    ok = false;
+  } else {
+    for (; file.available() && dowIndex < DAYS_PER_WEEK; ++dowIndex) {
+      size_t n = file.readBytesUntil('\n', buf, BUF_SIZE - 1);
+      buf[n] = '\0';
+      LOG(buf);
+      if (!parseDailySchedule(buf, &pDailySchedule[dowIndex])) ok = false;
     }
-    short* mem = (short*)malloc(sizeof(short) * (alarmsCount + 1));
-    mem[alarmsCount] = DAILY_SCHEDULE_END_FLAG;  // mark last daily alarm
-    memcpy(mem, scheduleBuf, alarmsCount * sizeof(short));
-    pDailySchedule[dowIndex] = mem;
   }
   file.close();
+  for (; dowIndex < DAYS_PER_WEEK; ++dowIndex) {
+    parseDailySchedule("-", &pDailySchedule[dowIndex]);
+  }
+  return ok;
 }
 
 bool SdCardReader::readAlarmDurationMillis(unsigned short* millis) {
   File file = SD.open("duration");
-  if (!file || file.readBytesUntil("\n", buf, BUF_SIZE) == 0) {
+  if (!file) {
     file.close();
     return false;
   }
-
-  *millis = atoi(buf);
+  size_t n = file.readBytesUntil('\n', buf, BUF_SIZE - 1);
   file.close();
-  return true;
+  buf[n] = '\0';
+  return parseDuration(buf, millis);
 }
 
 void Rtc::readTime(DFRobot_DS1307* rtc, DateTime* dt) {
