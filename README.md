@@ -70,7 +70,3 @@ Host-side unit tests cover schedule/time/duration parsing, alarm timing and the 
 ```
 make test
 ```
-
-- Tests live in [test/](test/); shared logic is in [parsing.h](parsing.h), [alarm_logic.h](alarm_logic.h) and [ring.h](ring.h).
-- Defects found while writing them: [specs/001-automated-test-coverage/defects.md](specs/001-automated-test-coverage/defects.md).
-- Things tests cannot check (wiring, relay, SD power, RTC) are in the [hardware smoke checklist](docs/hardware-smoke-checklist.md).
